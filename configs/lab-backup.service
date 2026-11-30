@@ -1,0 +1,13 @@
+[Unit]
+Description=Lab backup (non-reproducible data, DB dumps, config)
+Documentation=file:///usr/local/sbin/lab-backup.sh
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lab-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# a failed backup should be visible in `systemctl --failed`, not silent
+SuccessExitStatus=0

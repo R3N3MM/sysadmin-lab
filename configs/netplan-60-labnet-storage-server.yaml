@@ -1,0 +1,12 @@
+# /etc/netplan/60-labnet.yaml — VM2 storage-server
+# Adapter 1 (enp0s3) stays DHCP via NAT for internet.
+# Adapter 2 (enp0s8) is the host-only "labnet" segment with a static address.
+network:
+  version: 2
+  ethernets:
+    enp0s8:
+      dhcp4: false
+      dhcp6: false
+      addresses:
+        - 192.168.56.12/24
+      optional: true

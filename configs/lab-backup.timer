@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily lab backup at 02:30
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+# if the VM was off at 02:30, run as soon as it comes back
+Persistent=true
+# spread load a little, still well before morning use
+RandomizedDelaySec=300
+Unit=lab-backup.service
+
+[Install]
+WantedBy=timers.target

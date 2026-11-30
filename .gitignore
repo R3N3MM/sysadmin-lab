@@ -1,0 +1,20 @@
+# secrets - never commit
+secrets.env
+*.env
+.ssh/
+
+# large / generated artifacts
+isos/
+*.iso
+artifacts/
+*.tar.gz
+*.qcow2
+
+# temp
+*.tmp
+*.log
+backups/
+
+# encryption keys / LUKS header backups - never commit
+secrets/
+*.key

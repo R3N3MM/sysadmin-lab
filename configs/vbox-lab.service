@@ -1,0 +1,18 @@
+[Unit]
+Description=Start sysadmin-lab VirtualBox VMs (NC Server, Storage Server) headless
+Documentation=file:///home/renemoralesmartinez/Desktop/projects/sysadmin-lab/README.md
+After=default.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# "-" = ignore failure (e.g. VM already running)
+ExecStart=/home/renemoralesmartinez/Desktop/projects/sysadmin-lab/scripts/vbox-lab-start.sh
+# graceful ACPI shutdown so a host shutdown does not leave VMs "aborted"
+ExecStop=-/usr/bin/VBoxManage controlvm "Storage Server" acpipowerbutton
+ExecStop=-/usr/bin/VBoxManage controlvm "NC Server" acpipowerbutton
+TimeoutStartSec=120
+TimeoutStopSec=90
+
+[Install]
+WantedBy=default.target

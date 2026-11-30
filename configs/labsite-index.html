@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sysadmin Lab — nc-server</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      margin: 0; padding: 3rem 1.5rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65; max-width: 46rem; margin-inline: auto;
+      background: #0f1115; color: #e6e6e6;
+    }
+    h1 { font-size: 1.9rem; margin: 0 0 .25rem; }
+    .sub { color: #8fb8ff; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: .78rem; }
+    h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid #2a2f3a; padding-bottom: .35rem; }
+    code { background: #1b1f27; padding: .15rem .4rem; border-radius: 4px; font-size: .9em; }
+    ul { padding-left: 1.2rem; }
+    footer { margin-top: 2.5rem; color: #8a8f98; font-size: .85rem; }
+    .card { background: #161a21; border: 1px solid #242a35; border-radius: 10px; padding: 1.25rem 1.4rem; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <p class="sub">sysadmin-lab · phase A</p>
+  <h1>René Morales Martinez</h1>
+  <p><strong>23 November 2026</strong> — served by <code>nc-server</code> (192.168.56.11)</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">About this lab</h2>
+    <p>
+      This is the landing page for a self-hosted sysadmin lab running on Ubuntu Server 24.04 LTS
+      inside VirtualBox, provisioned headless and managed entirely from the terminal. The two
+      machines — <code>nc-server</code> and <code>storage-server</code> — share a private
+      host-only network (<code>192.168.56.0/24</code>) for lab traffic and use NAT for internet
+      access. Later phases add Docker, a firewall, backups, monitoring, Nextcloud, NFS storage,
+      encryption, and an incident-response drill.
+    </p>
+    <ul>
+      <li><strong>Host:</strong> Pop!_OS 24.04 LTS · VirtualBox 7.2</li>
+      <li><strong>This server:</strong> 2 vCPU · 4 GB RAM · 40 GB disk · Nginx</li>
+      <li><strong>Storage server:</strong> 1 vCPU · 2 GB RAM · 20 GB disk · 192.168.56.12</li>
+    </ul>
+  </div>
+
+  <footer>Static page served by Nginx from <code>/var/www/labsite</code>. No framework, no database — just HTML.</footer>
+</body>
+</html>

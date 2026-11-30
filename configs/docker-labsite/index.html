@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sysadmin-lab · container</title>
+  <style>
+    body { margin:0; padding:3rem 1.5rem; max-width:44rem; margin-inline:auto;
+           font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+           line-height:1.65; background:#0b1220; color:#e8eefc; }
+    .sub { color:#7dd3fc; font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:.75rem; }
+    h1 { font-size:1.85rem; margin:.2rem 0 .4rem; }
+    .card { background:#111a2e; border:1px solid #1e2b47; border-radius:12px; padding:1.2rem 1.4rem; margin-top:1.5rem; }
+    code { background:#0a1424; border:1px solid #1c2a44; padding:.1rem .35rem; border-radius:4px; font-size:.9em; }
+    ul { padding-left:1.1rem; }
+    footer { margin-top:2rem; color:#8ea3c7; font-size:.85rem; }
+  </style>
+</head>
+<body>
+  <p class="sub">phase A · A06</p>
+  <h1>Served from inside a container</h1>
+  <p><strong>René Morales Martinez</strong> — 24 November 2026</p>
+
+  <div class="card">
+    <p>This page is not served by the VM's own Nginx. It is a custom image built from
+       <code>nginx:alpine</code> with this HTML baked in at build time, running as a Docker
+       container on <code>nc-server</code> and published on host port <code>8081</code>.</p>
+    <ul>
+      <li>Image: <code>labsite:1.0</code> (Alpine-based Nginx)</li>
+      <li>Port mapping: host <code>8081</code> → container <code>80</code></li>
+      <li>Host-side path: <code>127.0.0.1:8081</code> (VirtualBox NAT forward)</li>
+      <li>Isolation: the container has its own filesystem and process namespace</li>
+    </ul>
+  </div>
+
+  <footer>Same server, two web servers: the VM's Nginx on :80 and this container on :8081.</footer>
+</body>
+</html>

@@ -1,0 +1,71 @@
+# B1 — Nextcloud stack (VM1: nc-server)
+#
+# app  : Nextcloud (Apache)  -> published only on the labnet IP, port 8082
+# db   : MariaDB 11           -> internal only, named volume
+# redis: cache/locking        -> internal only
+#
+# Secrets come from .env (600, gitignored). Nothing is exposed on 0.0.0.0,
+# so the service is reachable only from the 192.168.56.0/24 lab network.
+
+name: nextcloud
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    command:
+      - --transaction-isolation=READ-COMMITTED
+      - --binlog-format=ROW
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PW}
+      MARIADB_DATABASE: nextcloud
+      MARIADB_USER: nextcloud
+      MARIADB_PASSWORD: ${DB_PW}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  app:
+    image: nextcloud:apache
+    # Digest at first deploy (2026-11-27); pin with @sha256:... for a frozen build:
+    # nextcloud@sha256:04f8aab430ca662b0e59fcbf14ebe877fae8490947b93c91cfa9a9d0db16d4ed
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "192.168.56.11:8082:80"
+    environment:
+      MYSQL_HOST: db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${DB_PW}
+      REDIS_HOST: redis
+      NEXTCLOUD_ADMIN_USER: labadmin
+      NEXTCLOUD_ADMIN_PASSWORD: ${ADMIN_PW}
+      NEXTCLOUD_TRUSTED_DOMAINS: "192.168.56.11 localhost"
+      PHP_MEMORY_LIMIT: 512M
+      PHP_UPLOAD_LIMIT: 2G
+    volumes:
+      - nc_data:/var/www/html
+
+volumes:
+  db_data:
+  nc_data:
