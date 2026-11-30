@@ -55,7 +55,7 @@ Part B contains these 15 assignments:
 | B8 | Configure an Nginx reverse proxy | WM-02 | Medium |
 | B9 | Secure Ubuntu using UFW and SSH keys | WM-03 | Easy |
 | B10 | Implement user permissions and access control lists | WM-03 | Medium |
-| B11 | Install and configure Fail2ban | WM-03 | Medium |
+| B11 | Install and configure UFW and ClamAV instead of Fail2Ban | WM-03 | Medium |
 | B12 | Perform a security audit of your own VM | WM-03 | Medium |
 | B13 | Set up automatic security updates | WM-03 | Easy |
 | B14 | Simulate and recover from a server failure | WM-03 | Hard |
