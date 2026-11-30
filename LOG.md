@@ -834,3 +834,18 @@ owner of `secret.txt` so `labadmin` can read the protected file while other user
 
 Snapshots: `B04-done` on both VMs (cold), then `B04-fix-done` on Storage after the mount-ownership
 fix. Reports: `reports/B04-disk-encryption.md`, `reports/B04-WARNINGS.md`; issues #31–#42.
+
+## 2026-11-30 — public repository
+
+Published the project to **https://github.com/R3N3MM/sysadmin-lab** (public, default branch `master`).
+
+```bash
+git add -A && git commit -m "Build sysadmin lab: ..."
+gh repo create R3N3MM/sysadmin-lab --public --source=. --remote=origin --push
+```
+
+Safety checks before the push: `git check-ignore` confirmed `secrets.env`, `secrets/`, `.ssh/`,
+`backups/`, `isos/` and `artifacts/` are excluded; a byte scan for the passphrase, the recovery key
+and private-key headers found only `secrets.env` (ignored); the remote tree was listed after the
+push and contains none of those paths. The repo-local git identity is
+`R3N3MM <R3N3MM@users.noreply.github.com>` so the public commits do not expose a personal email.
