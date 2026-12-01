@@ -899,3 +899,36 @@ curl -s http://127.0.0.1:8080/grafana/api/health
 
 Snapshots: `B05-pre` → `B05-done` on both VMs. Reports: `reports/B05-grafana.md`,
 `reports/B05-WARNINGS.md`; issues #43–#55.
+
+## 2026-12-01 — B06 storage capacity report
+
+`scripts/06-storage-report.sh` reports capacity, used, available and use % for real filesystems
+(local disk **and** the NFS mount from Storage Server), plus inode usage. It is read-only, has
+monitoring-friendly exit codes, and is installed as `/usr/local/sbin/lab-storage-report` on NC.
+
+```text
+thresholds (worst signal wins): used % warn 80 / crit 90
+                                free   warn < 5 GiB / crit < 1 GiB (only on volumes >= 20 GiB)
+                                inodes warn 85 % / crit 95 %
+exit codes: 0 OK, 1 warning, 2 critical, 3 could not collect
+```
+
+The free-space floor has a size guard because the host smoke test flagged a 65 %-used 1 GiB
+`/boot/efi` as critical; below 4× the floor (20 GiB at defaults) the percentage rules govern.
+Thresholds are printed in every report and validated before use (`--warn 500` → exit 3).
+
+```bash
+lab-storage-report
+lab-storage-report --quiet        # cron: only problems + summary
+lab-storage-report --json | jq    # byte counts, ready for an alert rule
+```
+
+Tested with `scripts/06-threshold-test.sh`, which builds a disposable **512 MiB loopback ext4** and
+drives it to known fill levels — empty, 75 %, 92 %, 40 MiB free, 12 MiB free — asserting status
+**and** exit code (8/8 checks pass). Live: NC `/` 33 % used, `/mnt/labshare` 22 %, inodes 9 %/8 %,
+exit 0; Storage `/` 22 %, exit 0. Also verified `--du`, `--quiet`, JSON, inode overrides (WARN/CRIT)
+and that the script contains no `rm`, `unlink`, `shred`, `truncate` or `find -delete`.
+
+Two parsing defects found and fixed: tab delimiters collapsed empty fields (vfat rows dropped), and
+the floor false-positive above. Snapshots: `B06-pre` → `B06-done` on both VMs.
+Report: `reports/B06-storage-report.md`; issues #56–#58.
