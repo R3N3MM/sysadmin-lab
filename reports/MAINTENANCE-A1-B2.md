@@ -55,7 +55,7 @@ documents what is deliberately left as-is.
 |---|---|
 | Nextcloud DB + data are backed up manually, not by the nightly timer | **B3** (automated backups + tested restoration) |
 | VM2 configuration/data not in the nightly backup | **B3** |
-| No fail2ban / login throttling | **B11** |
+| No firewall lockout protection / no malware scanning | **B11 (UFW + ClamAV)** |
 | Unattended security updates not configured | **B13** |
 | No independent restore target (restore was tested into a scratch dir) | **B3/B14** |
 

@@ -8,7 +8,7 @@
 ## 1. Why this pass
 
 B3 finished with three practical warnings and one planning note. All three practical items are
-closed here; the Fail2Ban item stays open by design because it is B11's subject.
+closed here; the firewall-lockout item stays open by design because it is B11's subject.
 
 ## 2. Fixed
 
@@ -36,7 +36,7 @@ throughout, and an unstable share produces a failed backup rather than a silentl
 
 | Item | Why |
 |---|---|
-| Fail2Ban `ignoreip` / jail tuning | This is B11's implementation. The constraint is recorded as `ISSUES.md` #27: ignore loopback + `192.168.56.0/24`, tune thresholds, keep a console/other-VM recovery path, and verify the admin IP is not banned |
+| Firewall lockout protection | This is B11's implementation under the **updated brief (UFW + ClamAV instead of Fail2Ban)**. The constraint is recorded as `ISSUES.md` #27: keep loopback + `192.168.56.0/24` allow rules, change rules from a second session, keep a console/other-VM recovery path, and verify the admin path after each change (jail `ignoreip` only if Fail2Ban is added later) |
 | B1 manual `nextcloud-*` artifacts on VM1 | They are backups; removing them needs explicit confirmation. The integrated archive supersedes them |
 | `nextcloud.log` excluded from restore diffs | Runtime log, appended by every request; not user data |
 | `docker` group ≈ root, NAT SSH blocked, host-only NFS | Accepted design decisions from the A1–B2 pass |

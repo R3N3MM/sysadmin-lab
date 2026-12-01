@@ -263,18 +263,22 @@ Automated equivalent for the comparison step:
 
 Recovery time measured: data restore <15 s; a full VM rebuild is B14's exercise.
 
-## 9. Note for B11 (Fail2Ban)
+## 9. Note for B11 (firewall lockout)
 
-Recorded now because it has bitten the owner before: enabling **Fail2Ban** with the UFW and Nginx
-jails can ban the administrator's own address (repeated logins, a bad password, an aggressive
-`nginx-http-auth`/`nginx-limit-req` jail, or the host NAT address `10.0.2.2` / labnet gateway
-`192.168.56.1`). B11 must therefore:
+Recorded now because it has bitten the owner before: a firewall/brute-force tuning pass can lock
+the administrator out — with Fail2Ban jails (repeated logins, a bad password, an aggressive
+`nginx-http-auth`/`nginx-limit-req` jail) or with a UFW rule change applied from the only session.
+The brief was later updated (**2026-12-01**) to ask for **UFW + ClamAV instead of Fail2Ban**, so
+B11 must:
 
-- set `ignoreip = 127.0.0.1/8 ::1 192.168.56.0/24` (at minimum the admin host and labnet),
-- prefer `maxretry`/`findtime` tuned per jail rather than defaults,
+- keep explicit UFW allow rules for `127.0.0.1/8`, `::1` and `192.168.56.0/24` (admin host and
+  labnet), and never remove the SSH rule before adding its replacement,
+- apply changes from a second SSH session, not the only one,
 - keep an out-of-band recovery path (VirtualBox console, or SSH from the other VM) before enabling,
-- verify with `fail2ban-client status <jail>` that the admin IP is **not** banned, and test an
-  intentional ban from a disposable address.
+- verify the admin path still works (`ssh nc 'hostname'` from the host) after every rule change.
+
+If a Fail2Ban jail is added later, also set `ignoreip = 127.0.0.1/8 ::1 192.168.56.0/24`, tune
+`maxretry`/`findtime` per jail, and check `fail2ban-client status <jail>` for the admin IP.
 
 ## 10. Rollback
 
