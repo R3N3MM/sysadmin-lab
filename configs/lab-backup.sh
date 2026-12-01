@@ -28,6 +28,11 @@ DEST="${DEST:-/var/backups/lab}"
 KEEP="${KEEP:-7}"
 NC_DIR="${NC_DIR:-/home/labadmin/nextcloud}"
 NEXTCLOUD_REQUIRED="${NEXTCLOUD_REQUIRED:-1}"
+# A transient Docker failure (e.g. the daemon restarting after a clock jump)
+# must not lose a whole night's backup, so the Nextcloud steps are retried a
+# bounded number of times.
+RETRY_TRIES="${RETRY_TRIES:-3}"
+RETRY_DELAY="${RETRY_DELAY:-5}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 ARCHIVE="$DEST/lab-$STAMP.tar.gz"
 # Two runs inside the same second must not overwrite each other.
@@ -58,6 +63,47 @@ STAGE="$(mktemp -d /var/tmp/lab-backup.XXXXXX)"
 NC_MAINT=0
 
 nc() { docker compose --project-directory "$NC_DIR" "$@"; }
+
+# Run a command, retrying on failure. Only use it for idempotent steps: the
+# extraction helpers below clear their destination first so a retry cannot
+# leave a half-written file behind.
+retry() {
+  local _rt_tries="$RETRY_TRIES" _rt_delay="$RETRY_DELAY" _rt_n=1 _rt_rc
+  while :; do
+    _rt_rc=0
+    "$@" || _rt_rc=$?
+    [ "$_rt_rc" -eq 0 ] && return 0
+    if [ "$_rt_n" -ge "$_rt_tries" ]; then
+      log "ERROR: $1 failed after $_rt_n attempt(s) (rc=$_rt_rc)"
+      return "$_rt_rc"
+    fi
+    log "WARN: $1 failed (rc=$_rt_rc), retrying in ${_rt_delay}s (attempt $_rt_n/$_rt_tries)"
+    sleep "$_rt_delay"
+    _rt_n=$((_rt_n + 1))
+  done
+}
+
+# --- Nextcloud steps (each is idempotent so `retry` can re-run it) ---------
+dump_nc_db() {
+  nc exec -T db sh -c \
+    'exec mariadb-dump --single-transaction --quick --routines --triggers -u root -p"$MARIADB_ROOT_PASSWORD" nextcloud' \
+    | gzip > "$STAGE/nextcloud/db.sql.gz"
+}
+
+read_nc_volume() {
+  rm -rf -- "$STAGE/nextcloud/volume"
+  mkdir -p "$STAGE/nextcloud/volume"
+  docker run --rm --entrypoint tar -v nextcloud_nc_data:/data:ro nextcloud:apache \
+    -C /data -cf - config data custom_apps themes \
+    | tar -C "$STAGE/nextcloud/volume" -xf -
+}
+
+refresh_nc_config() {
+  rm -f -- "$STAGE/nextcloud/volume/config/config.php"
+  docker run --rm --entrypoint tar -v nextcloud_nc_data:/data:ro nextcloud:apache \
+    -C /data -cf - config/config.php \
+    | tar -C "$STAGE/nextcloud/volume" -xf -
+}
 
 cleanup() {
   local rc=$?
@@ -91,16 +137,10 @@ if [ "$NEXTCLOUD_REQUIRED" = 1 ]; then
   NC_MAINT=1
 
   log "dumping Nextcloud database"
-  nc exec -T db sh -c \
-    'exec mariadb-dump --single-transaction --quick --routines --triggers -u root -p"$MARIADB_ROOT_PASSWORD" nextcloud' \
-    | gzip > "$STAGE/nextcloud/db.sql.gz" \
-    || die "database dump failed" 2
+  retry dump_nc_db || die "database dump failed" 2
 
   log "reading Nextcloud data volume (config data custom_apps themes)"
-  docker run --rm --entrypoint tar -v nextcloud_nc_data:/data:ro nextcloud:apache \
-    -C /data -cf - config data custom_apps themes \
-    | tar -C "$STAGE/nextcloud/volume" -xf - \
-    || die "volume archive failed" 2
+  retry read_nc_volume || die "volume archive failed" 2
 
   log "disabling Nextcloud maintenance mode"
   nc exec -T -u www-data app php occ maintenance:mode --off >/dev/null
@@ -110,10 +150,7 @@ if [ "$NEXTCLOUD_REQUIRED" = 1 ]; then
   # so the volume read above captured maintenance mode. Refresh that one file
   # from the now-normal live volume; otherwise a restore boots in maintenance.
   log "refreshing config/config.php after maintenance mode"
-  docker run --rm --entrypoint tar -v nextcloud_nc_data:/data:ro nextcloud:apache \
-    -C /data -cf - config/config.php \
-    | tar -C "$STAGE/nextcloud/volume" -xf - \
-    || die "could not refresh config/config.php" 2
+  retry refresh_nc_config || die "could not refresh config/config.php" 2
 
   gzip -t "$STAGE/nextcloud/db.sql.gz" || die "database dump is not valid gzip" 2
   tables="$(zcat "$STAGE/nextcloud/db.sql.gz" | grep -c '^CREATE TABLE' || true)"

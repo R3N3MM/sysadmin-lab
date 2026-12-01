@@ -15,6 +15,8 @@ cd ~/Desktop/projects/sysadmin-lab
 ./scripts/lab.sh ssh  storage 'df -h'
 ./scripts/lab.sh sudo nc 'apt-get update -q'      # password via stdin, never argv
 ./scripts/lab.sh scp  nc ./file.conf /tmp/file.conf
+# scp note: use an absolute remote path (e.g. /home/labadmin/file). A remote
+# `~` can be resolved against the LOCAL home by some scp/OpenSSH combinations.
 ./scripts/lab.sh ip   nc                          # labnet address
 ./scripts/lab.sh snap nc A05-pre "before ssh hardening"
 ./scripts/lab.sh snaps nc

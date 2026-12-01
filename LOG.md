@@ -849,3 +849,53 @@ Safety checks before the push: `git check-ignore` confirmed `secrets.env`, `secr
 and private-key headers found only `secrets.env` (ignored); the remote tree was listed after the
 push and contains none of those paths. The repo-local git identity is
 `R3N3MM <R3N3MM@users.noreply.github.com>` so the public commits do not expose a personal email.
+
+## 2026-12-01 — B05 monitoring dashboard (Grafana + Prometheus)
+
+Monitoring is now a data path, not a screenshot: `node_exporter` on both VMs feeds Prometheus,
+`blackbox_exporter` probes the HTTP/TCP services, and Grafana renders a provisioned 9-panel
+dashboard. Everything runs on **NC Server** and is reachable only through Nginx at `/grafana/`.
+
+```text
+node        -> 127.0.0.1:9100 (nc)          and 192.168.56.12:9100 (storage, UFW from .11)
+blackbox    -> 127.0.0.1:9115               probes /, /app/, /proxy-health, /status.php,
+                                            ssh:22 on both VMs, nfs:2049
+prometheus  -> 127.0.0.1:9090               15 s scrape, 15 d retention
+grafana     -> 127.0.0.1:3000               published at http://192.168.56.11/grafana/
+```
+
+Deployed with `docker compose up -d` from `~/monitoring`, images pinned by digest
+(Grafana OSS 13.0.2, Prometheus 3.16.0, blackbox_exporter 0.29.1). The datasource
+(`uid: prometheus`) and the dashboard (`uid: lab-overview`, 9 panels) are provisioned from the
+repo; `create-viewer.sh` creates the read-only `labviewer` account idempotently.
+
+Verification: 10/10 targets `up`; Grafana `13.0.2` database `ok`; viewer gets `200` on the
+dashboard and is denied admin routes; from Storage Server the site answers through Nginx while
+direct `3000`/`9090`/`9100` are blocked; a Docker restart brought all three containers back.
+Safe load: `stress-ng --cpu 2` pinned CPU at **100 %** (back to 3–4 %), and
+`stress-ng --vm 1 --vm-bytes 1G --vm-keep` moved memory to **49 %** (`MemAvailable` min
+1981 MiB). The 48 h history still shows load 1.76, CPU 83 %, the same memory minimum.
+
+Access is four independent controls: UFW opens no dashboard port, Nginx allows only loopback +
+`192.168.56.0/24` + the VirtualBox NAT range, Grafana requires a login, and the viewer role is
+read-only.
+
+**B05 warnings pass.** Pinned the images by digest; replaced the viewer-account manual steps with
+`configs/monitoring/create-viewer.sh` after finding that Grafana 13 rejects form-encoded logins and
+that `GET /api/admin/users` is unavailable on this build; documented the JSON login and the
+absolute-remote-path `scp` rule.
+
+**Unrelated fix found by the sweep:** `lab-backup.service` had failed once at 05:26 UTC during the
+`config/config.php` refresh, right after the clock jumped a day and Docker restarted. The script now
+retries the DB dump, volume read and config refresh up to 3 times (5 s apart), clearing each
+extraction target first; two full runs succeeded afterwards (121 MB, 218 files) and both VMs report
+0 failed units.
+
+```bash
+scripts/04-secure-disk.sh status        # unchanged: labcrypt locked
+./scripts/lab.sh ssh nc 'docker compose -f /home/labadmin/monitoring/compose.yaml ps'
+curl -s http://127.0.0.1:8080/grafana/api/health
+```
+
+Snapshots: `B05-pre` → `B05-done` on both VMs. Reports: `reports/B05-grafana.md`,
+`reports/B05-WARNINGS.md`; issues #43–#55.
