@@ -15,6 +15,10 @@ artifacts/
 *.log
 backups/
 
+# python caches
+__pycache__/
+*.pyc
+
 # encryption keys / LUKS header backups - never commit
 secrets/
 *.key

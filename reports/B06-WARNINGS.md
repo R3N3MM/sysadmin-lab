@@ -49,6 +49,11 @@ cleanup:      no loop device, mount or /var/tmp/b06-test.* left behind
 snapshots:    NC and Storage B06-pre -> B06-done -> B06-fix-done
 ```
 
+Evidence is committed under `docs/evidence/B06/` and embedded in the main report: the live report
+on NC and Storage, the JSON document, the 10/10 threshold test, and a forced warning showing the
+new `REASON` column. Each image is rendered from a captured run by `scripts/render-evidence.py`
+(see `docs/evidence/README.md`), not hand-edited.
+
 ## 5. What I learned
 
 The first version of B06 was correct on a healthy system and useless on a sick one — exactly

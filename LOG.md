@@ -959,3 +959,20 @@ reported, scratch mount in `errors[]`, exit 3). 10/10 pass against the installed
 
 Snapshots: `B06-done` → `B06-fix-done` on both VMs. Report: `reports/B06-storage-report.md`;
 warnings pass: `reports/B06-WARNINGS.md`; issues #59–#62.
+
+## 2026-12-01 — evidence convention (owner requirement)
+
+Screenshot evidence is now part of "done". Captures are taken from the real run, saved as text, and
+rendered to PNG by `scripts/render-evidence.py`; nothing is re-typed or hand-edited. Images live in
+`docs/evidence/<TASK>/` and are embedded in the task report next to the claim they support.
+
+```text
+docs/evidence/README.md      rules, filename order, reproduction command, no-secrets rule
+scripts/render-evidence.py   captured text -> terminal-style PNG (status tokens coloured)
+docs/evidence/B06/           5 images: NC report, Storage report, JSON, 10/10 test, REASON column
+```
+
+B06 evidence is embedded in `reports/B06-storage-report.md` and referenced from
+`reports/B06-WARNINGS.md`. The renderer was checked for: missing input (exit 1), empty input, and
+all committed PNGs reopening with PIL. This convention applies to every task from B07 onward, and
+the earlier tasks can be backfilled on request.

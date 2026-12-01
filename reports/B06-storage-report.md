@@ -106,6 +106,26 @@ fails **only** for the loopback mount. The report still emits `/` and the scratc
 appear as a filesystem — it appears under `errors[].mount` — and the exit code is 3, so a monitoring
 system can tell "the NFS server is unreachable" apart from "the disk is full".
 
+### Evidence
+
+All images are rendered from captured runs (see `docs/evidence/README.md`); the command is shown in
+each image.
+
+![NC storage report](../docs/evidence/B06/01-report-nc.png)
+
+![Storage storage report](../docs/evidence/B06/02-report-storage.png)
+
+![Threshold test 10/10](../docs/evidence/B06/04-threshold-test.png)
+
+The `REASON` column is visible on a warning: forcing the inode warn threshold to 5 % shows
+`WARN / … 33% inodes 9%`, so the operator can see which signal fired.
+
+![Warning reasons](../docs/evidence/B06/05-reasons.png)
+
+The machine-readable output carries the same information, including `reasons[]` and `errors[]`:
+
+![JSON output](../docs/evidence/B06/03-json.png)
+
 Live checks on the real VMs:
 
 ```

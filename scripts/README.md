@@ -68,5 +68,6 @@ Known maintenance notes:
 | `03-test-perms.sh` | A03 task artifact (16-case permission matrix) |
 | `06-storage-report.sh` | B06 storage capacity report (per-mount, read-only; `--json`, `--quiet`, exit 0/1/2/3) |
 | `06-threshold-test.sh` | B06 10-case threshold test on a disposable 512 MiB loopback ext4, including failure isolation |
+| `render-evidence.py` | render captured command output to a terminal-style PNG for `docs/evidence/` |
 
 Task artifacts are kept for the reports and can be re-run; the toolkit is what future tasks should use.
