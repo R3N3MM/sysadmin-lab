@@ -124,6 +124,34 @@ set +e
 set -e
 if [ "$rc" -eq 3 ]; then pass "invalid --warn 500 rejected (exit 3)"; else bad "invalid --warn accepted (exit $rc)"; fi
 
+set +e
+"$REPORT" --min-free-warn 1 --min-free-crit 5 >/dev/null 2>&1; rc=$?
+set -e
+if [ "$rc" -eq 3 ]; then pass "free-floor order warning<critical rejected (exit 3)"; else bad "free-floor order accepted (exit $rc)"; fi
+
+# Failure isolation: a df shim fails only for the scratch mount. The report
+# must still include the real root filesystem, list the scratch mount as an
+# error, and exit 3 instead of losing every filesystem.
+REAL_DF="$(command -v df)"
+mkdir -p "$WORK/bin"
+{
+  printf '#!/usr/bin/env bash\n'
+  printf 'for a in "$@"; do [ "$a" = %q ] && exit 1; done\n' "$MNT"
+  printf 'exec %q "$@"\n' "$REAL_DF"
+} > "$WORK/bin/df"
+chmod +x "$WORK/bin/df"
+set +e
+out="$(PATH="$WORK/bin:$PATH" "$REPORT" --json)"; rc=$?
+set -e
+err_mount="$(printf '%s' "$out" | jq -r '.errors[0].mount // empty' 2>/dev/null || true)"
+has_root="$(printf '%s' "$out" | jq -r '[.filesystems[].mount] | index("/") != null' 2>/dev/null || true)"
+scratch_absent="$(printf '%s' "$out" | jq -r --arg m "$MNT" '[.filesystems[].mount] | index($m) == null' 2>/dev/null || true)"
+if [ "$rc" -eq 3 ] && [ "$err_mount" = "$MNT" ] && [ "$has_root" = "true" ] && [ "$scratch_absent" = "true" ]; then
+  pass "unreachable mount isolated: root still reported, $MNT in errors, exit 3"
+else
+  bad "failure isolation: rc=$rc err_mount=${err_mount:-<none>} root=${has_root:-?} scratch_absent=${scratch_absent:-?}"
+fi
+
 echo
 if [ "$fails" -eq 0 ]; then
   echo "RESULT: all threshold checks passed"

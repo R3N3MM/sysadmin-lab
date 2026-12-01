@@ -66,7 +66,7 @@ Known maintenance notes:
 | `vbox-lab-start.sh` | idempotent start used by the systemd unit and `lab.sh up` |
 | `03-setup-users-perms.sh` | A03 task artifact (groups/users/dirs/permissions) |
 | `03-test-perms.sh` | A03 task artifact (16-case permission matrix) |
-| `06-storage-report.sh` | B06 storage capacity report (read-only; `--json`, `--quiet`, exit 0/1/2/3) |
-| `06-threshold-test.sh` | B06 threshold test on a disposable 512 MiB loopback ext4 |
+| `06-storage-report.sh` | B06 storage capacity report (per-mount, read-only; `--json`, `--quiet`, exit 0/1/2/3) |
+| `06-threshold-test.sh` | B06 10-case threshold test on a disposable 512 MiB loopback ext4, including failure isolation |
 
 Task artifacts are kept for the reports and can be re-run; the toolkit is what future tasks should use.

@@ -932,3 +932,30 @@ and that the script contains no `rm`, `unlink`, `shred`, `truncate` or `find -de
 Two parsing defects found and fixed: tab delimiters collapsed empty fields (vfat rows dropped), and
 the floor false-positive above. Snapshots: `B06-pre` → `B06-done` on both VMs.
 Report: `reports/B06-storage-report.md`; issues #56–#58.
+
+## 2026-12-01 — B06 warnings pass
+
+Reviewed B06 against the failure it exists to catch and found one serious design flaw: the report
+used a single bulk `df`, so one stale NFS mount timed out the command and the script exited 3 with
+**no filesystem data** — the local disks disappeared exactly when visibility mattered. Collection
+now enumerates mounts with `findmnt` (reads `/proc/self/mountinfo`, never `statfs`) and runs a
+separate `timeout 10 df` per mount. An unreadable mount is listed under **`COULD NOT READ`**, every
+other filesystem still reports, and the run exits 3 (incomplete) instead of pretending health.
+
+Three smaller fixes:
+
+```text
+- inode query: `df -i --output=...` is rejected by coreutils; use --output alone
+- free floors: --min-free-warn must be >= --min-free-crit (was accepted inverted)
+- reasons: each row now says why it fired (used 82% / free ... / inodes ... / ok),
+           and JSON carries a reasons[] array plus errors[]
+```
+
+`scripts/06-threshold-test.sh` grew from 8 to **10 assertions**: inverted free floors are refused,
+and a `df` shim that fails only for the loopback mount proves failure isolation (root still
+reported, scratch mount in `errors[]`, exit 3). 10/10 pass against the installed
+`/usr/local/sbin/lab-storage-report`. Live NC `/` 33 % ok, `/mnt/labshare` 22 % ok, exit 0; Storage
+22 % ok, exit 0; no loop device or scratch directory left behind.
+
+Snapshots: `B06-done` → `B06-fix-done` on both VMs. Report: `reports/B06-storage-report.md`;
+warnings pass: `reports/B06-WARNINGS.md`; issues #59–#62.

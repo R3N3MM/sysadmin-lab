@@ -3,9 +3,9 @@
 **Phase:** B (Server services) · **Difficulty:** Easy · **Date:** 2026-12-01
 **Target:** both VMs; primary run on `nc-server` (includes the NFS mount)
 **Status:** ✅ Done and verified
-**Snapshots:** `B06-pre`, `B06-done` (both VMs)
+**Snapshots:** `B06-pre`, `B06-done`, `B06-fix-done` (both VMs)
 **Artifact:** `scripts/06-storage-report.sh` (installed as `/usr/local/sbin/lab-storage-report`)
-**Test:** `scripts/06-threshold-test.sh` (8 assertions, all passing)
+**Test:** `scripts/06-threshold-test.sh` (10 assertions, all passing)
 
 ---
 
@@ -22,16 +22,26 @@ Per real filesystem (local disk and NFS/CIFS; tmpfs/overlay/proc and friends are
 | Field | Source | Example |
 |---|---|---|
 | Status | computed severity (OK / WARN / CRIT) | `WARN` |
-| Mountpoint | `df` | `/`, `/mnt/labshare` |
-| Type | `df -T` | `ext4`, `nfs4` |
-| Size | `df -B1` (exact bytes, humanised) | `39.1 GiB` |
-| Used | `df -B1` | `12.1 GiB` |
-| Available | `df -B1` (non-root available, excludes ext4's reserved blocks) | `25.0 GiB` |
-| Use % | `df` capacity column, recomputed if missing | `33%` |
+| Mountpoint | `findmnt` (target) | `/`, `/mnt/labshare` |
+| Type | `findmnt` (fstype) | `ext4`, `nfs4` |
+| Size | `df -B1 --output=size` (exact bytes, humanised) | `39.1 GiB` |
+| Used | `df -B1 --output=used` | `12.1 GiB` |
+| Available | `df -B1 --output=avail` (non-root available, excludes ext4's reserved blocks) | `25.0 GiB` |
+| Use % | `df --output=pcent`, recomputed from used/available if missing | `33%` |
+| Reason | the signal(s) that set the severity, e.g. `used 82%`, `free 743.3 MiB`, `inodes 91%`, or `ok` | `used 82%` |
 
 A second table shows **inode** total/used/free/percentage, and `--du PATH` adds a read-only
-`du -x -sh` for a chosen path. `--json` emits the same data with byte counts for future monitoring,
-and `--quiet` prints only non-OK filesystems plus the summary (cron mode).
+`du -x -sh` for a chosen path. `--json` emits the same data with byte counts (including a
+`reasons` array and an `errors` array) for future monitoring, and `--quiet` prints only non-OK
+filesystems plus the summary (cron mode).
+
+**Collection is per mount.** The script enumerates mounts with `findmnt -rno TARGET,FSTYPE,SOURCE`
+(which reads `/proc/self/mountinfo` and never touches the filesystem) and then runs a separate,
+`timeout`-bounded `df` for each real filesystem. If one mount cannot be read — a stale NFS handle
+is the realistic case — it goes under a **`COULD NOT READ`** heading with the error, every other
+filesystem still reports normally, and the run exits **3** to say "data incomplete" without
+pretending the local disks are unhealthy. This replaced a single bulk `df`, where one hung mount
+made the whole report time out and hid everything.
 
 The script also monitors the NFS share mounted from Storage Server: the client sees the *server's*
 filesystem capacity, so the dashboard is not blind to the storage node.
@@ -67,7 +77,10 @@ percentage instead. This guard was added after the first host smoke test flagged
 workloads create many small files. The thresholds mirror the percentage model.
 
 All thresholds are configurable by flag or environment variable; invalid values (e.g. `--warn 500`)
-are refused with exit 3 rather than silently coerced.
+are refused with exit 3 rather than silently coerced. Ordering is validated too: `--warn` must not
+exceed `--crit`, inode warning must not exceed inode critical, and the **free-space warning floor
+must be ≥ the critical floor** (a warning at 1 GiB and a critical at 5 GiB would flag *more* free
+space as critical than as warning, which can never produce a sane alert).
 
 ## 4. Test against known thresholds
 
@@ -85,35 +98,50 @@ filesystem means the test can reach 92 % and 40 MiB free without touching real d
 | Small-volume exemption | 12 MiB free, 512 MiB fs | floor 0.2 GiB (needs 0.8 GiB volume) | OK / exit 0 | ✅ |
 | Percentage accuracy | 98 % | neutral 100/100 | `use_pct` equals `df` | ✅ |
 | Invalid threshold | — | `--warn 500` | exit 3 | ✅ |
+| Inverted free floor | — | `--min-free-warn 1 --min-free-crit 5` | exit 3 | ✅ |
+| Failure isolation | `df` shim fails for the scratch mount | — | root still reported, scratch mount in `errors`, exit 3 | ✅ |
+
+The failure-isolation case is the one that proves the warnings-pass fix: a `df` wrapper on `PATH`
+fails **only** for the loopback mount. The report still emits `/` and the scratch mount does not
+appear as a filesystem — it appears under `errors[].mount` — and the exit code is 3, so a monitoring
+system can tell "the NFS server is unreachable" apart from "the disk is full".
 
 Live checks on the real VMs:
 
 ```
-nc-server        /             ext4   39.1 GiB  12.1 GiB  25.0 GiB   33%   OK (exit 0)
-nc-server        /mnt/labshare nfs4   19.5 GiB   3.9 GiB  14.6 GiB   22%   OK
+nc-server        /             ext4   39.1 GiB  12.1 GiB  25.0 GiB   33%  ok    (exit 0)
+nc-server        /mnt/labshare nfs4   19.5 GiB   3.9 GiB  14.6 GiB   22%  ok
 nc-server        inodes: / 9%, /mnt/labshare 8%
-storage-server   /             ext4   19.5 GiB   3.9 GiB  14.6 GiB   22%   OK, inodes 8%
+storage-server   /             ext4   19.5 GiB   3.9 GiB  14.6 GiB   22%  ok, inodes 8%
 
 --inode-warn 5            -> WARN, exit 1   (proves inode severity is wired)
 --inode-warn 5 --inode-crit 8 -> CRIT, exit 2
 --du /home/labadmin       -> 208K (read-only, -x stays on one filesystem)
---json                    -> valid document, byte fields and thresholds match
+--json                    -> valid document; mount/errors/reasons/summary all present
 --quiet (all OK)          -> "(all filesystems OK)" + summary
+--min-free-warn 1 --min-free-crit 5 -> exit 3 (inverted floor refused)
 ```
 
 The loop filesystem, its mount and the temp directory were removed after the run; no scratch
-mount or `/var/tmp/b06-test.*` directory was left behind.
+mount or `/var/tmp/b06-test.*` directory was left behind, and `losetup -a` showed no leftover loop
+device.
 
 ## 5. Safety
 
 - **Read-only.** The script contains no `rm`, `unlink`, `shred`, `truncate` or `find -delete`
   (verified with a grep over the installed copy). It never closes, compacts or deletes anything —
   cleanup decisions stay with the operator.
-- `df` is wrapped in `timeout 10`, so a stale NFS mount cannot hang a monitoring run; a timeout or
-  collection failure exits **3**, distinct from a capacity alarm.
-- Thresholds are validated before collection; a bad alert configuration fails loudly.
+- **Per-mount isolation.** Mounts are enumerated from `/proc/self/mountinfo` (via `findmnt`), so
+  enumeration itself cannot block, and each filesystem is read by its own `timeout 10 df`. A stale
+  NFS handle is listed under `COULD NOT READ` with the error; the local disks still report and the
+  run exits **3** (incomplete), which is distinct from a capacity alarm. The old bulk-`df` design is
+  gone: there, one hung NFS mount timed out the whole command and the report exited 3 with *no*
+  filesystem data at all.
+- Thresholds are validated before collection (value ranges **and** ordering, including free-floor
+  warn ≥ crit); a bad alert configuration fails loudly.
 - `--du` needs read permission on the path; root-only directories (e.g. `/var/backups/lab`, 700)
-  fail with exit 3 rather than reporting a misleading size.
+  fail with exit 3 rather than reporting a misleading size — and, like a mount failure, this now
+  leaves the capacity table intact instead of aborting the run.
 
 ## 6. Exit codes and use
 
@@ -122,7 +150,7 @@ mount or `/var/tmp/b06-test.*` directory was left behind.
 | 0 | all filesystems OK |
 | 1 | at least one warning |
 | 2 | at least one critical |
-| 3 | could not collect data (bad args, `df`/`du` failure/timeout) |
+| 3 | incomplete collection: bad arguments, or at least one filesystem/`--du` path could not be read |
 
 ```bash
 lab-storage-report                 # human report
@@ -153,3 +181,11 @@ character, so empty fields (vfat's `-` inode percentage) collapsed and silently 
 switching to `|` fixed it. And the only convincing threshold test is one with a **known fill
 level**, which is why the test builds its own 512 MiB filesystem instead of hoping the real disk
 happens to be near a boundary.
+
+The bigger lesson came from the warnings pass: a monitor that fails silently is worse than no
+monitor. One bulk `df` looked simpler, but it coupled every filesystem together — a single stale
+NFS handle took the local disks down with it. Enumerating from mountinfo and bounding each `df`
+separately costs a few lines and buys failure isolation, and an explicit exit 3 means an incomplete
+report is never mistaken for "all healthy". Finally, a warning row that says `WARN` without saying
+*why* forces the operator to re-derive the threshold by hand; the `REASON` column turned out to be
+the cheapest useful feature in the whole script.
